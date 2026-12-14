@@ -14,5 +14,5 @@ set "UV=uv"
 where uv >nul 2>&1 || set "UV=%LOCALAPPDATA%\Microsoft\WinGet\Packages\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe\uv.exe"
 
 echo [%date% %time%] logger starting >> "runs\logger.log"
-"%UV%" run acr-telemetry log --hz 100 >> "runs\logger.log" 2>&1
+"%UV%" run acr-stage-review log --hz 100 >> "runs\logger.log" 2>&1
 echo [%date% %time%] logger exited with %errorlevel% >> "runs\logger.log"

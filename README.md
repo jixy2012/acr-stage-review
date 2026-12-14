@@ -1,7 +1,10 @@
-# acr-telemetry
+# ACR Stage Review
 
-Full-rate telemetry capture for **Assetto Corsa Rally**, a MoTeC i2 export, and a
-review page that puts each run's video beside its data.
+Every stage you drive in **Assetto Corsa Rally**, recorded with full-rate
+telemetry and video. Review where the time went, or export it all to MoTeC i2
+for setup work.
+
+An unofficial community tool, not affiliated with Kunos Simulazioni or 505 Games.
 
 The game's shared memory is overwritten ~330 times a second. Every run you drive
 without a logger attached is gone permanently. This records them.
@@ -10,10 +13,10 @@ The logger is deliberately dumb. It captures and it does not analyse. See
 [Design rules](#design-rules).
 
 ```bash
-uv run acr-telemetry status   # what is the game publishing right now?
-uv run acr-telemetry log      # record runs until Ctrl+C
-uv run acr-telemetry export   # write MoTeC .ld logs from what you recorded
-uv run acr-telemetry review   # a run's video beside its data, in the browser
+uv run acr-stage-review status   # what is the game publishing right now?
+uv run acr-stage-review log      # record runs until Ctrl+C
+uv run acr-stage-review export   # write MoTeC .ld logs from what you recorded
+uv run acr-stage-review review   # a run's video beside its data, in the browser
 ```
 
 ## Setup
@@ -33,8 +36,8 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 ### Install the project
 
 ```bash
-git clone git@github.com:jixy2012/acr-telemetry.git
-cd acr-telemetry
+git clone git@github.com:jixy2012/acr-stage-review.git
+cd acr-stage-review
 uv sync
 ```
 
@@ -49,7 +52,7 @@ Load a stage and **get the car moving first**, because the physics page reads al
 zeros at a standstill, which looks exactly like a dead channel:
 
 ```bash
-uv run acr-telemetry status
+uv run acr-stage-review status
 ```
 
 You should see your car, the stage, a distance that climbs, and `physics live
@@ -58,7 +61,7 @@ True`. No configuration, no plugin and no game-side setup is required.
 ## Record
 
 ```bash
-uv run acr-telemetry log
+uv run acr-stage-review log
 ```
 
 Leave it running and drive. It records every stage run until you Ctrl+C.
@@ -106,13 +109,13 @@ then let it set OBS up, once (game capture, audio, your mic on its own track,
 checked with a test recording):
 
 ```bash
-uv run acr-telemetry obs-setup
+uv run acr-stage-review obs-setup
 ```
 
 and log:
 
 ```bash
-uv run acr-telemetry log --obs
+uv run acr-stage-review log --obs
 ```
 
 You don't need to open OBS. The logger starts it, minimised to the tray, when
@@ -126,7 +129,7 @@ video. See
 ## Review a run
 
 ```bash
-uv run acr-telemetry review
+uv run acr-stage-review review
 ```
 
 Opens the newest run with a video in your browser. The video sits beside the
@@ -139,7 +142,7 @@ one-time step that lines the video up exactly.
 ## Export to .ld
 
 ```bash
-uv run acr-telemetry export
+uv run acr-stage-review export
 ```
 
 That is the whole thing. It reads `runs/`, groups by stage and car, and writes
@@ -149,7 +152,7 @@ if i2 is installed, otherwise `export/`.
 Narrow it when you do not want every stage you have ever driven:
 
 ```bash
-uv run acr-telemetry export --stage "New Loutraki"
+uv run acr-stage-review export --stage "New Loutraki"
 ```
 
 `--stage` and `--car` are case-insensitive substring matches. `--out` picks a
@@ -184,7 +187,7 @@ Runs that cannot be compared are excluded and listed, never dropped silently.
 `--include` overrides which ones reach the file:
 
 ```bash
-uv run acr-telemetry export --include all --stage "New Loutraki"
+uv run acr-stage-review export --include all --stage "New Loutraki"
 ```
 
 The default keeps `clean,truncated`, which is what helps for comparing pace.
@@ -284,7 +287,7 @@ Which channels are captured and exported is recorded in code rather than here,
 because a list in a document goes stale silently:
 
 ```bash
-uv run acr-telemetry channels
+uv run acr-stage-review channels
 ```
 
 ## Design rules

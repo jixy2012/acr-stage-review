@@ -439,7 +439,7 @@ def cmd_status(args) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        prog="acr-telemetry",
+        prog="acr-stage-review",
         description="Capture full-rate telemetry from Assetto Corsa Rally.",
     )
     sub = parser.add_subparsers(dest="command")

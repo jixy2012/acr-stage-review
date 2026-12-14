@@ -1,7 +1,7 @@
 [project]
-name = "acr-telemetry"
+name = "acr-stage-review"
 version = "0.1.0"
-description = "Full-rate telemetry capture for Assetto Corsa Rally"
+description = "Every Assetto Corsa Rally stage you drive, recorded with telemetry and video, reviewed or exported to MoTeC"
 readme = "README.md"
 requires-python = ">=3.13"
 # The logger itself is stdlib-only and stays that way: nothing in the
@@ -10,7 +10,7 @@ requires-python = ">=3.13"
 dependencies = ["numpy>=2.0"]
 
 [project.scripts]
-acr-telemetry = "acr_telemetry:main"
+acr-stage-review = "acr_stage_review:main"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]

@@ -15,7 +15,7 @@ multi-reader, so this runs alongside SimHub and any overlays.
 ## Offsets
 
 `ctypes.Structure` computes every field offset from the declarations in
-[`layout.py`](../src/acr_telemetry/layout.py). There is no hand-maintained
+[`layout.py`](../src/acr_stage_review/layout.py). There is no hand-maintained
 offset arithmetic. The offsets were confirmed against a live game by raw byte
 scan.
 
@@ -62,8 +62,8 @@ has been wrong twice about a channel being dead. The inventory lives in code,
 with a coverage check that fails when a field is unaccounted for:
 
 ```bash
-uv run acr-telemetry channels                  # both gates, with reasons
-uv run acr-telemetry channels --gate capture   # physics struct to CSV
+uv run acr-stage-review channels                  # both gates, with reasons
+uv run acr-stage-review channels --gate capture   # physics struct to CSV
 ```
 
 To check a field against captured data rather than a live readout, read it out

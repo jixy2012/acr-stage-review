@@ -23,7 +23,7 @@ Three steps by hand, then one command does the rest.
 4. From the repo folder:
 
    ```bash
-   uv run acr-telemetry obs-setup
+   uv run acr-stage-review obs-setup
    ```
 
    Add `--mic Insta360`, or any part of a microphone's name, to pick which mic
@@ -61,7 +61,7 @@ OBS in the first place.
 Then run the logger from the repo folder:
 
 ```bash
-uv run acr-telemetry log --obs
+uv run acr-stage-review log --obs
 ```
 
 With `--obs`, the logger starts OBS itself if it isn't running, minimised to
