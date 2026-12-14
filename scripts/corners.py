@@ -4,7 +4,7 @@
 
 Direction labels are only trustworthy because the sign convention is checked
 against measured weight transfer on every invocation — see
-acr_telemetry.geometry. If that check fails, the tool says so instead of
+acr_stage_review.geometry. If that check fails, the tool says so instead of
 printing confidently wrong lefts and rights.
 """
 
@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from acr_telemetry.geometry import (  # noqa: E402
+from acr_stage_review.geometry import (  # noqa: E402
     calibrate_turn_sign,
     curvature,
     radius,

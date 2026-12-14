@@ -6,8 +6,8 @@ question the export can't answer: you know a run lost time, but not what you
 were doing when it went.
 
 ```bash
-uv run acr-telemetry review                    # the newest run with a video
-uv run acr-telemetry review 2026-11-26T20-45   # a run by its timestamp
+uv run acr-stage-review review                    # the newest run with a video
+uv run acr-stage-review review 2026-11-26T20-45   # a run by its timestamp
 ```
 
 It starts a small server on `127.0.0.1` and opens the page in your browser.

@@ -1,10 +1,10 @@
 # MoTeC i2 channels
 
-What `acr-telemetry export` writes into a `.ld`. 59 channels: 15 car-level and
+What `acr-stage-review export` writes into a `.ld`. 59 channels: 15 car-level and
 11 per-wheel across four corners.
 
 Channel names and units are what i2 shows. The source column is the CSV column
-the value comes from, which is also what `acr-telemetry channels --gate export`
+the value comes from, which is also what `acr-stage-review channels --gate export`
 reports.
 
 ## Car level
@@ -57,7 +57,7 @@ resamples onto the uniform grid first.
 Everything else in the CSV, with a reason for each, listed by:
 
 ```bash
-uv run acr-telemetry channels --gate export
+uv run acr-stage-review channels --gate export
 ```
 
 Two rules decide it. Only values the physics engine measures directly are

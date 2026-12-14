@@ -148,6 +148,8 @@ class RawWriter:
     def _build_header(self, static_bytes: bytes, hz: int, extra: dict) -> dict:
         physics_type, graphics_type, static_type = self._types
         header = {
+            # The project's old name. Kept: it names the file format, and
+            # every .raw recorded so far carries it.
             "format": "acr-telemetry raw capture",
             "format_version": FORMAT_VERSION,
             "created_at": datetime.now().isoformat(timespec="seconds"),

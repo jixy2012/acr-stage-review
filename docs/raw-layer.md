@@ -6,8 +6,8 @@ file beside it is the archive: the shared-memory pages exactly as the game
 published them, all 200 physics values, nothing selected and nothing rounded.
 
 ```bash
-uv run acr-telemetry raw runs/2026-09-13T16-59-42_Alsace-Descente_VW-Polo-GTI-R5.raw
-uv run acr-telemetry raw <file> --field physics.tyreCoreTemperature
+uv run acr-stage-review raw runs/2026-09-13T16-59-42_Alsace-Descente_VW-Polo-GTI-R5.raw
+uv run acr-stage-review raw <file> --field physics.tyreCoreTemperature
 ```
 
 `--field` takes any field on any page, including the ones no CSV column was ever

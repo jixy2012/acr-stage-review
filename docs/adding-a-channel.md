@@ -4,14 +4,14 @@ What to do when a patch looks like it enabled something, or when you want a
 field that is not being captured. It is the same walk either way.
 
 The inventory of *which* fields are captured is not in this document on
-purpose. It lives in [`inventory.py`](../src/acr_telemetry/inventory.py) and
-[`export.py`](../src/acr_telemetry/export.py), where a coverage check fails if
+purpose. It lives in [`inventory.py`](../src/acr_stage_review/inventory.py) and
+[`export.py`](../src/acr_stage_review/export.py), where a coverage check fails if
 a field is unaccounted for. A list in a doc goes stale silently. To read it:
 
 ```bash
-uv run acr-telemetry channels                  # both gates
-uv run acr-telemetry channels --gate capture   # physics struct -> CSV
-uv run acr-telemetry channels --gate export    # CSV -> MoTeC
+uv run acr-stage-review channels                  # both gates
+uv run acr-stage-review channels --gate capture   # physics struct -> CSV
+uv run acr-stage-review channels --gate export    # CSV -> MoTeC
 ```
 
 There are two gates and they are independent. A field can be captured and
@@ -25,14 +25,14 @@ Load a stage and **get the car moving**, because the physics page is all zeros a
 standstill, which is indistinguishable from a dead channel.
 
 ```bash
-uv run acr-telemetry status
+uv run acr-stage-review status
 ```
 
 `status` prints the tyre and pressure fields raw. For anything else, read it
 out of a raw capture you already have:
 
 ```bash
-uv run acr-telemetry raw runs/<run>.raw --field physics.<fieldName>
+uv run acr-stage-review raw runs/<run>.raw --field physics.<fieldName>
 ```
 
 **This works on runs recorded before you thought to ask.** That is what the raw
@@ -62,12 +62,12 @@ one such run settles it better than a hundred clean ones.
 
 ## 2. Capture it
 
-In [`recorder.py`](../src/acr_telemetry/recorder.py):
+In [`recorder.py`](../src/acr_stage_review/recorder.py):
 
 - add the CSV column name to `SCALAR_CHANNELS` or `PER_WHEEL_CHANNELS`
 - add the source to the matching branch of `extract()`
 
-In [`inventory.py`](../src/acr_telemetry/inventory.py), move the field from
+In [`inventory.py`](../src/acr_stage_review/inventory.py), move the field from
 `NOT_RECORDED` to `RECORDED`. `check_coverage()` fails if it ends up in both or
 neither, and the logger prints that warning at startup.
 
@@ -75,7 +75,7 @@ Then check the header and the row still line up. This is the one mistake that
 silently shifts every column:
 
 ```bash
-uv run python -c "from acr_telemetry.recorder import HEADER; print(len(HEADER))"
+uv run python -c "from acr_stage_review.recorder import HEADER; print(len(HEADER))"
 ```
 
 New columns are safe to add. `load_run` drops keys a CSV does not carry, so
@@ -88,7 +88,7 @@ the one that seemed most likely would have answered nothing.
 
 ## 3. Decide the MoTeC path
 
-Separate decision, in [`export.py`](../src/acr_telemetry/export.py). Either add
+Separate decision, in [`export.py`](../src/acr_stage_review/export.py). Either add
 it to `_MANIFEST` (and `_SOURCE_KEYS`, or `_PER_WHEEL` for a per-wheel channel)
 or add it to `NOT_EXPORTED` with a reason. `check_export_coverage()` fails if
 you do neither.
@@ -108,9 +108,9 @@ radians, and 0–1 pedals; MoTeC expects °C and degrees. Each conversion in
 A finding belongs in code, next to the thing it describes. A channel waking up,
 a placeholder moving, a field turning out to be a duplicate: put the date, the
 numbers and the run it came from in the `RECORDED` / `NOT_RECORDED` note in
-[`inventory.py`](../src/acr_telemetry/inventory.py), or the `NOT_EXPORTED` note
-in [`export.py`](../src/acr_telemetry/export.py). Those are what
-`acr-telemetry channels` prints, so they stay in front of whoever asks next.
+[`inventory.py`](../src/acr_stage_review/inventory.py), or the `NOT_EXPORTED` note
+in [`export.py`](../src/acr_stage_review/export.py). Those are what
+`acr-stage-review channels` prints, so they stay in front of whoever asks next.
 
 The README does not carry a channel list. One in a document goes stale silently,
 and this project has been wrong about a channel being dead twice.
@@ -124,7 +124,7 @@ run of one stage in one car" ages well. "Dead" does not.
 
 The September 2026 patch, start to finish:
 
-1. `acr-telemetry status` mid-stage → `tyreCoreTemperature` was moving,
+1. `acr-stage-review status` mid-stage → `tyreCoreTemperature` was moving,
    `tyreTempI/M/O` were flat zero.
 2. Added all five temperature fields plus `wheelsPressure` to the recorder,
    drove one stage from a cold start.
