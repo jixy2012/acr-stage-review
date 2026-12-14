@@ -304,3 +304,7 @@ signals as they get enabled.
 
 **Fail loudly on outdated data.** Limit silent fallbacks when a historic
 capture, instead announce detected missing channels.
+
+## Licence
+
+[MIT](LICENSE). Use it, change it, ship it, as long as the copyright notice stays.

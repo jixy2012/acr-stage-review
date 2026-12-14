@@ -3,6 +3,8 @@ name = "acr-stage-review"
 version = "0.1.0"
 description = "Every Assetto Corsa Rally stage you drive, recorded with telemetry and video, reviewed or exported to MoTeC"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.13"
 # The logger itself is stdlib-only and stays that way: nothing in the
 # capture path should be able to fail on a dependency. numpy is imported
