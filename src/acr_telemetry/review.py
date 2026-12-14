@@ -337,6 +337,22 @@ def save_calls(target_csv: Path, calls: list[dict]) -> None:
     path.write_text(json.dumps(data, indent=2))
 
 
+def run_video(csv_path: Path, runs_dir: Path) -> dict:
+    """One run's video and how to find a moment in it.
+
+    Every run carries this, so the page can show the comparison run's video
+    beside the target's, each placed by its own sync.
+    """
+    video = json.loads(csv_path.with_suffix(".json").read_text()).get("video") or {}
+    return {
+        "available": bool(video.get("file")) and Path(video["file"]).exists(),
+        "file": video.get("file"),
+        "sync": video.get("sync") or [],
+        "error": video.get("error"),
+        **video_lag(csv_path, runs_dir),
+    }
+
+
 def build(target_csv: Path, runs_dir: Path) -> dict:
     """Everything the page needs, as one JSON-able dict."""
     chosen, candidates, start_m, finish_m = load_stage(target_csv, runs_dir)
@@ -358,10 +374,10 @@ def build(target_csv: Path, runs_dir: Path) -> dict:
                 "timing": timing,
                 "is_target": c is chosen,
                 "grid": grid,
+                "video": run_video(c.path, runs_dir),
             }
         )
 
-    video = chosen.run.meta.get("video") or {}
     return {
         "stage": chosen.run.meta.get("stage"),
         "car": chosen.run.meta.get("car"),
@@ -370,13 +386,7 @@ def build(target_csv: Path, runs_dir: Path) -> dict:
         "segment_m": SEGMENT_M,
         "start_m": round(start_m, 2),
         "finish_at": round(finish_m - start_m, 1) if finish_m is not None else None,
-        "video": {
-            "available": bool(video.get("file")) and Path(video["file"]).exists(),
-            "file": video.get("file"),
-            "sync": video.get("sync") or [],
-            "error": video.get("error"),
-            **video_lag(target_csv, runs_dir),
-        },
+        "video": run_video(target_csv, runs_dir),
         "runs": runs,
         "calls": load_calls(target_csv),
     }
@@ -386,9 +396,9 @@ def build(target_csv: Path, runs_dir: Path) -> dict:
 #
 # A server rather than a file:// page for one reason: the browser can only seek
 # inside a 1 GB recording if it may ask for byte ranges, and file:// gives no
-# control over that. It binds to 127.0.0.1 and serves exactly three things --
-# the page, this run's data, and this run's video -- so nothing else on disk
-# is reachable through it.
+# control over that. It binds to 127.0.0.1 and serves the page, this run's
+# data, and the videos of the runs in that data, looked up by run id. Nothing
+# else on disk is reachable through it.
 
 _VIDEO_TYPES = {".mp4": "video/mp4", ".mkv": "video/x-matroska", ".mov": "video/quicktime"}
 _CHUNK = 1 << 20
@@ -399,9 +409,11 @@ def serve(data: dict, target_csv: Path, port: int = 0, open_browser: bool = True
     import webbrowser
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from importlib.resources import files
+    from urllib.parse import unquote
 
     page = files(__package__).joinpath("review.html").read_bytes()
     video = Path(data["video"]["file"]) if data["video"]["available"] else None
+    videos = {r["id"]: Path(r["video"]["file"]) for r in data["runs"] if r["video"]["available"]}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args) -> None:  # the browser asks for ranges constantly
@@ -430,7 +442,9 @@ def serve(data: dict, target_csv: Path, port: int = 0, open_browser: bool = True
                     body = json.dumps(data, separators=(",", ":")).encode()
                     self._send(200, "application/json", body)
                 elif route == "/video" and video is not None:
-                    self._video()
+                    self._video(video)
+                elif route.startswith("/video/") and unquote(route[7:]) in videos:
+                    self._video(videos[unquote(route[7:])])
                 else:
                     self._send(404, "text/plain", b"not found")
             except (ConnectionError, OSError):
@@ -463,7 +477,7 @@ def serve(data: dict, target_csv: Path, port: int = 0, open_browser: bool = True
                 return
             self._send(200, "application/json", b'{"ok":true}')
 
-        def _video(self) -> None:
+        def _video(self, video: Path) -> None:
             size = video.stat().st_size
             start, end = 0, size - 1
             ranged = self.headers.get("Range", "")

@@ -71,6 +71,15 @@ canvas { width: 100%; display: block; }
 .loss .t { font-weight: 600; font-variant-numeric: tabular-nums; }
 .loss .f { color: var(--muted); }
 h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
+.videos { display: grid; gap: 8px; }
+.work.paired { grid-template-columns: minmax(0, 1fr); }
+.work.paired .videos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 1000px) { .work.paired .videos { grid-template-columns: minmax(0, 1fr); } }
+.vlabel { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 4px;
+  font-variant-numeric: tabular-nums; }
+.vlabel b { font-weight: 600; }
+#refside { display: none; }
+.work.paired #refside { display: block; }
 .call { grid-template-columns: 36px 150px minmax(0, 1fr) 24px; }
 .call .x { border: 0; background: none; color: var(--muted); padding: 0; }
 .call .x:hover { color: var(--brake); }
@@ -105,7 +114,16 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
 
   <section class="work">
     <div class="panel">
-      <div id="videobox"></div>
+      <div class="videos">
+        <div>
+          <div class="vlabel"><b style="color:var(--you)">This run</b><span id="youlabel"></span></div>
+          <div id="videobox"></div>
+        </div>
+        <div id="refside">
+          <div class="vlabel"><b>Comparison, at the same spot</b><span id="reflabel"></span></div>
+          <div id="refbox"></div>
+        </div>
+      </div>
       <div class="controls">
         <button id="play">Play</button>
         <button data-rate="1" class="on">1×</button>
@@ -113,6 +131,7 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
         <button data-rate="0.25">0.25×</button>
         <button id="loop" title="Loop the selected loss (L)">Loop loss</button>
         <button id="markcall" title="Mark a pace-note call at this point in the video (N)">Mark call</button>
+        <button id="pair" title="Show the comparison run's video beside this one, at the same distance (V)">Comparison video</button>
         <span class="sp"></span>
         <span class="readout" id="readout"></span>
       </div>
@@ -126,6 +145,7 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
           <div><kbd>Space</kbd> play or pause</div>
           <div><kbd>,</kbd> <kbd>.</kbd> one frame back or forward</div>
           <div><kbd>N</kbd> mark a pace-note call here</div>
+          <div class="needs-refvideo"><kbd>V</kbd> show or hide the comparison video</div>
           <div class="needs-ref"><kbd>J</kbd> <kbd>K</kbd> previous or next loss</div>
           <div class="needs-ref"><kbd>L</kbd> loop the selected loss</div>
           <div class="needs-ref"><kbd>R</kbd> replay it from the lead-in</div>
@@ -173,17 +193,19 @@ const sign = (s) => (s > 0 ? "+" : s < 0 ? "−" : "") + Math.abs(s).toFixed(2);
 // moment lands lag_s later in the file. See video_lag() in review.py.
 // Runs logged with OBS's start and pause signals carry a live reading in
 // column 2 that needs no lag; older runs use the reported reading in column 1.
-function toVideo(ts) {
-  const sync = D.video.sync, c = D.video.column;
+// Each run carries its own video block, so the same maths places the
+// comparison run's video.
+function toVideo(ts, V = D.video) {
+  const sync = V.sync, c = V.column;
   if (!sync.length) return null;
   let p = sync[0];
   for (const q of sync) if (q[0] <= ts) p = q;
-  return Math.max(0, ts - (p[0] - p[c]) + D.video.lag_s);
+  return Math.max(0, ts - (p[0] - p[c]) + V.lag_s);
 }
-function fromVideo(v) {
-  const sync = D.video.sync, c = D.video.column;
+function fromVideo(v, V = D.video) {
+  const sync = V.sync, c = V.column;
   if (!sync.length) return null;
-  const u = v - D.video.lag_s;
+  const u = v - V.lag_s;
   let p = sync[0];
   for (const q of sync) if (q[c] <= u) p = q;
   return u + (p[0] - p[c]);
@@ -267,6 +289,29 @@ const lastReached = (run) => {
   for (let i = t.length - 1; i >= 0; i--) if (t[i] != null) return i * D.grid_m;
   return 0;
 };
+
+// The same two lookups without rounding to the grid. Stepping one frame moves
+// the car well under a grid step at most speeds, so the comparison video is
+// placed from interpolated values, not the nearest 2 m point.
+function distAtExact(run, ts) {
+  const g = run.grid.ts;
+  let lo = 0, hi = g.length - 1, i = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (g[mid] == null) { hi = mid - 1; continue; }
+    if (g[mid] <= ts) { i = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  const a = g[i], b = g[i + 1];
+  if (a == null || b == null || b <= a) return i * D.grid_m;
+  return (i + Math.min(1, Math.max(0, (ts - a) / (b - a)))) * D.grid_m;
+}
+function tsAtExact(run, m) {
+  const f = m / D.grid_m, i = Math.floor(f), g = run.grid.ts;
+  if (i < 0 || i >= g.length) return null;
+  const a = g[i], b = g[i + 1];
+  if (a == null) return null;
+  return b == null ? a : a + (f - i) * (b - a);
+}
 
 // ---- segments ----------------------------------------------------------------
 function computeSegments() {
@@ -432,11 +477,88 @@ function tick() {
         if (endTs != null && ts > endTs + LEAD_OUT_S) seekToM(segs[selected].a, LEAD_IN_S);
       }
     }
+    if (ts != null) followRef(v, ts);
     const t = ts != null ? atM(target, "t", cursorM) : null;
+    $("youlabel").textContent = ts != null ? `video ${fmtT(v.currentTime)} · stage ${fmtT(ts - zeroShift())}` : "";
     $("readout").textContent = `video ${fmtT(v.currentTime)} · ${fmtKm(cursorM)} km · stage ${fmtT(t)}`;
     $("play").textContent = v.paused ? "Play" : "Pause";
   }
   requestAnimationFrame(tick);
+}
+
+// ---- the comparison video ------------------------------------------------------
+// Locked to the main video by distance: whatever metre of the stage the main
+// video shows, the comparison shows the frame where that run was at the same
+// metre. Paused, it is seeked there. Playing, its speed is set to how fast
+// that run covered this stretch relative to this run, so the two stay level
+// through the corners.
+// Small drift is taken out by nudging the speed, closing it over about half a
+// second. A large one, after a seek, is taken out by jumping there.
+const DRIFT_S = 0.5, NUDGE_PER_S = 2, RATE_SPAN_M = 20;
+let paired = false;
+const refVideo = () => document.querySelector("#refbox video");
+const refHasVideo = () => !!(ref && ref.video && ref.video.available);
+
+function followRef(v, ts) {
+  const rv = refVideo();
+  if (!paired || !rv || !refHasVideo() || rv.readyState < 1) return;
+  const m = distAtExact(target, ts);
+  const rts = tsAtExact(ref, m);
+  if (rts == null) {
+    if (!rv.paused) rv.pause();
+    $("reflabel").textContent = "comparison never got here";
+    return;
+  }
+  const want = toVideo(rts, ref.video);
+  const gap = (rts - zeroShiftOf(ref)) - (ts - zeroShift());
+  $("reflabel").textContent = `video ${fmtT(want)} · stage ${fmtT(rts - zeroShiftOf(ref))} · `
+    + (Math.abs(gap) < 0.005 ? "level" : `${Math.abs(gap).toFixed(2)} s ${gap < 0 ? "ahead" : "behind"}`);
+  if (v.paused) {
+    if (!rv.paused) rv.pause();
+    if (!rv.seeking && Math.abs(rv.currentTime - want) > FRAME_S / 2) rv.currentTime = want;
+    return;
+  }
+  // Seconds of comparison video per second of this video over the next few
+  // metres: the ratio of how long each run took to cover them.
+  const yA = tsAtExact(target, m), yB = tsAtExact(target, m + RATE_SPAN_M);
+  const rA = tsAtExact(ref, m), rB = tsAtExact(ref, m + RATE_SPAN_M);
+  let ratio = 1;
+  if ([yA, yB, rA, rB].every((x) => x != null) && yB > yA && rB > rA) ratio = (rB - rA) / (yB - yA);
+  const err = want - rv.currentTime;
+  const nudge = 1 + Math.min(0.5, Math.max(-0.5, err * NUDGE_PER_S));
+  const rate = Math.min(4, Math.max(0.0625, v.playbackRate * ratio * nudge));
+  if (Math.abs(rv.playbackRate - rate) > 0.01) rv.playbackRate = rate;
+  if (!rv.seeking && Math.abs(rv.currentTime - want) > DRIFT_S) rv.currentTime = want;
+  if (rv.paused) rv.play().catch(() => {});
+}
+const zeroShiftOf = (run) => {
+  const g = run.grid, i = g.ts.findIndex((x) => x != null);
+  return g.ts[i] - g.t[i];
+};
+
+function setupRefVideo() {
+  const box = $("refbox");
+  const can = refHasVideo() && D.video.available;
+  $("pair").style.display = can ? "" : "none";
+  document.querySelectorAll(".needs-refvideo").forEach((el) => (el.style.display = can ? "" : "none"));
+  if (!can) { setPaired(false); box.innerHTML = ""; return; }
+  const src = `/video/${encodeURIComponent(ref.id)}`;
+  const rv = refVideo();
+  if (!rv || rv.getAttribute("src") !== src) {
+    box.innerHTML = `<video src="${src}" preload="auto" muted playsinline></video>`;
+    refVideo().addEventListener("error", () => {
+      box.innerHTML = `<div class="novideo">The browser could not play the comparison run's video.</div>`;
+    });
+  }
+}
+
+function setPaired(on) {
+  paired = on;
+  $("pair").classList.toggle("on", on);
+  document.querySelector(".work").classList.toggle("paired", on);
+  const rv = refVideo();
+  if (!on && rv) rv.pause();
+  draw();
 }
 
 // Keep the trace window on the cursor while the video plays past its edge.
@@ -756,6 +878,7 @@ function pickRef(id) {
   computeSegments();
   renderMetrics(); renderStrip(); renderLosses(); renderCalls();
   showComparisonControls(!!ref);
+  setupRefVideo();
   if (ranked.length) { selected = ranked[0]; const s = segs[selected];
     windowM = [Math.max(0, s.a - CONTEXT_M), s.b + CONTEXT_M]; }
   else { selected = -1; windowM = [0, Math.min(lastReached(target), 1000)]; }
@@ -781,6 +904,8 @@ function setupVideo() {
   if (D.video.available) {
     box.innerHTML = `<video src="/video" preload="auto" controls playsinline></video>`;
     const v = video();
+    // A seek or frame step moves the comparison at once, not on the next tick.
+    v.addEventListener("seeked", () => { const ts = fromVideo(v.currentTime); if (ts != null) followRef(v, ts); });
     v.addEventListener("error", async () => {
       if (!(await alive())) return;
       box.innerHTML = `<div class="novideo">The browser could not play this video. Chrome and Edge play OBS's default H.264 MP4. If OBS records HEVC or AV1, switch its encoder to H.264 (x264 or NVENC H.264).</div>`;
@@ -790,12 +915,15 @@ function setupVideo() {
   }
   $("play").onclick = () => { const v = video(); if (v) v.paused ? v.play() : v.pause(); };
   document.querySelectorAll("[data-rate]").forEach((b) => (b.onclick = () => {
-    const v = video(); if (v) v.playbackRate = +b.dataset.rate;
+    // Below 1x the browser's time-stretched audio grates, so slow motion is
+    // silent; back at 1x the sound returns.
+    const v = video(); if (v) { v.playbackRate = +b.dataset.rate; v.muted = +b.dataset.rate < 1; }
     document.querySelectorAll("[data-rate]").forEach((x) => x.classList.toggle("on", x === b));
   }));
   $("loop").onclick = () => { loop = !loop; $("loop").classList.toggle("on", loop); };
   $("calibrate").onclick = calibrate;
   $("markcall").onclick = markCall;
+  $("pair").onclick = () => setPaired(!paired);
   if (!D.video.available) { $("calibrate").style.display = "none"; $("markcall").style.display = "none"; }
   renderSync();
 }
@@ -813,6 +941,7 @@ function setupInput() {
     else if (e.key === "," && v) { v.pause(); v.currentTime = Math.max(0, v.currentTime - FRAME_S); }
     else if (e.key === "." && v) { v.pause(); v.currentTime += FRAME_S; }
     else if (e.key === "n" || e.key === "N") markCall();
+    else if ((e.key === "v" || e.key === "V") && refHasVideo()) setPaired(!paired);
     else if (e.key === "j" || e.key === "J") stepLoss(-1);
     else if (e.key === "k" || e.key === "K") stepLoss(1);
     else if ((e.key === "l" || e.key === "L") && ref) $("loop").click();
@@ -840,6 +969,7 @@ fetch("/data.json").then((r) => r.json()).then((data) => {
   renderHeader();
   setupVideo();
   setupRefs();
+  if (refHasVideo() && D.video.available) setPaired(true);
   setupInput();
   if (selected >= 0) seekToM(segs[selected].a, LEAD_IN_S);
   requestAnimationFrame(tick);

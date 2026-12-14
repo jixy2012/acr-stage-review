@@ -26,12 +26,38 @@ Ctrl+C stops it. Nothing leaves your machine.
    run is in color and the comparison is gray. The cursor follows the video.
    Click the traces to jump the video to that spot.
 4. **Loop it** (`L`) and slow it down (0.5×, 0.25×, or `,` and `.` to step a
-   frame) until you can say what happened.
+   frame) until you can say what happened. Slow motion is silent, since the
+   browser's stretched audio grates. The sound comes back at 1×.
 
 The comparison defaults to your fastest other clean run, and the picker at the
 top switches it. When the run you're reviewing is your fastest, it's compared
 with your next best, so the "losses" are the places the slower run was
 quicker.
+
+## The comparison video
+
+When the comparison run has a video too, it plays beside this run's, always
+at the same piece of road. Whatever metre this run's video shows, the
+comparison shows the frame where that run was at the same metre. That's
+for questions the traces can't answer: where the corner came into view,
+where you were looking when you braked.
+
+- **Paused or stepping a frame**, the comparison jumps to the matching
+  frame.
+- **Playing**, its speed is set from how long each run took over the next
+  20 m, so the two stay level through a corner one run took slower. A small
+  drift is taken out by nudging that speed, and anything over 0.5 s by
+  jumping.
+- Above it: that run's stage time at this spot, and how far ahead or
+  behind of this run it was there.
+
+`V` or **Comparison video** hides or shows it. The comparison is always
+muted, so the audio is this run's calls.
+
+Measured on 20:59 against 20:51 at 4.90 km: the game timers burned into
+the two frames read 3:09.250 and 3:09.492, a 0.24 s gap, and the page
+said 0.25 s. While playing, the two stayed within 0.6 m of each other,
+paused within 0.05 m.
 
 ## Marking pace-note calls
 
@@ -116,6 +142,7 @@ within 11 ms.
 | `Space` | play or pause |
 | `,` `.` | one frame back or forward |
 | `N` | mark a pace-note call at this point in the video |
+| `V` | show or hide the comparison video |
 | `J` `K` | previous or next loss |
 | `L` | loop the selected loss |
 | `R` | replay it from the lead-in |
