@@ -24,10 +24,15 @@ Ctrl+C stops it. Nothing leaves your machine.
 3. **Read the input strip under the video.** It shows 100 m either side of
    the metre on screen, with that metre fixed in the middle, so the left half is
    what led into this moment and the right half is what came of it. Lanes, top
-   to bottom: throttle, brake, steering (left down, right up), and time lost to
-   the comparison, zeroed at the strip's left edge. A rise in that last line
-   sits directly under the input change that caused it. The comparison run is
-   gray in every lane. Click the strip to jump the video there.
+   to bottom: throttle and brake together, steering (right up, left down, with
+   a line for straight), and time lost to the comparison, zeroed at the strip's
+   left edge. A rise in that last line sits directly under the input change
+   that caused it. Steering is drawn on one scale for the whole stage, set by
+   nearly the largest steering in either run, so a small correction looks
+   small; full lock in a hairpin flattens at the lane's edge. The comparison
+   run is gray in every lane. **This run** and **Comparison** (`Y`, `C`) hide
+   or show each run's lines, here and in the full traces. Click the strip to
+   jump the video there.
 4. **Then read the full traces** for the block with 200 m either side: time
    against the comparison run, speed, throttle and brake, and steering. Your
    run is in color and the comparison is gray. The cursor follows the video.
@@ -165,6 +170,7 @@ within 11 ms.
 | `Space` | play or pause |
 | `,` `.` | one frame back or forward |
 | `N` | mark a pace-note call at this point in the video |
+| `Y` `C` | show or hide this run's or the comparison's lines |
 | `V` | show or hide the comparison video |
 | `J` `K` | previous or next loss |
 | `L` | loop the selected loss |

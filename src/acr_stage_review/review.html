@@ -56,7 +56,7 @@ button.on { background: var(--accent); border-color: var(--accent); color: #fff;
 .hud.gg { right: 8px; top: calc(24% + 38px); padding: 4px 9px; text-align: right; font-weight: 600; }
 #hudref { top: 24%; }
 .hud.gg b { font-size: 24px; display: block; line-height: 1.05; }
-#inputs { height: 200px; margin-top: 8px; cursor: crosshair; }
+#inputs { height: 300px; margin-top: 8px; cursor: crosshair; }
 .ilegend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 4px; }
 .ilegend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 5px;
   vertical-align: middle; background: var(--c); }
@@ -131,9 +131,11 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
       </div>
       <canvas id="inputs"></canvas>
       <div class="ilegend">
+        <button id="showyou" class="on" title="Show or hide this run's lines (Y)">This run</button>
+        <button id="showref" class="on" title="Show or hide the comparison run's grey lines (C)">Comparison</button>
         <span style="--c:var(--gas)">throttle</span>
         <span style="--c:var(--brake)">brake</span>
-        <span style="--c:var(--you)">steering (left down, right up)</span>
+        <span style="--c:var(--you)">steering, one scale for the whole stage</span>
         <span style="--c:var(--lost)">time lost to the comparison since the left edge</span>
         <span style="--c:var(--ref)">comparison run, same metre</span>
         <span>100 m either side of the video. Click to jump there.</span>
@@ -174,6 +176,7 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
           <div><kbd>Space</kbd> play or pause</div>
           <div><kbd>,</kbd> <kbd>.</kbd> one frame back or forward</div>
           <div><kbd>N</kbd> mark a pace-note call here</div>
+          <div><kbd>Y</kbd> <kbd>C</kbd> show or hide this run's or the comparison's lines</div>
           <div class="needs-refvideo"><kbd>V</kbd> show or hide the comparison video</div>
           <div class="needs-ref"><kbd>J</kbd> <kbd>K</kbd> previous or next loss</div>
           <div class="needs-ref"><kbd>L</kbd> loop the selected loss</div>
@@ -207,6 +210,8 @@ let cursorM = 0, windowM = [0, 1];
 // Where the video is, to the centimetre rather than the 2 m grid, so the input
 // strip under the videos slides smoothly instead of stepping.
 let hereM = 0, hereTs = null;
+// Which runs' lines are drawn, in the strip and the full traces.
+let showYou = true, showRef = true;
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -745,7 +750,9 @@ function drawTraces() {
   $("window").textContent = `${fmtKm(m0)}–${fmtKm(m1)} km`;
   const left = 8, right = W - 8, gap = 18;
   const total = LANES.reduce((a, l) => a + l.h, 0);
-  const usable = H - gap * LANES.length - 14;
+  // every lane has a 14 px label row above it, and the distance ticks take the
+  // bottom 14 px: leave room for all of it, or the last lane runs off the canvas
+  const usable = H - 14 - LANES.length * 14 - (LANES.length - 1) * gap;
   const X = (m) => left + ((m - m0) / (m1 - m0)) * (right - left);
   ctx.font = "11px system-ui, sans-serif";
   ctx.textBaseline = "top";
@@ -775,7 +782,7 @@ function drawTraces() {
       return pts;
     };
     const line = (pts, lo, hi, color, width, dash) => {
-      const Y = (v) => bot - ((v - lo) / (hi - lo || 1)) * lh;
+      const Y = (v) => bot - 4 - ((v - lo) / (hi - lo || 1)) * (lh - 8);
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
       ctx.beginPath(); let pen = false;
       for (const p of pts) {
@@ -807,12 +814,14 @@ function drawTraces() {
         ctx.fillStyle = css("--faint"); ctx.fillText("no comparison run", left, top + lh / 2 - 6);
       }
     } else if (lane.kind === "pedals") {
-      if (ref) {
+      if (ref && showRef) {
         line(series(ref, "gas"), 0, 1, css("--ref"), 1, [4, 3]);
         line(series(ref, "brake"), 0, 1, css("--ref"), 1, [1, 2]);
       }
-      line(series(target, "gas"), 0, 1, css("--gas"), 1.8);
-      line(series(target, "brake"), 0, 1, css("--brake"), 1.8);
+      if (showYou) {
+        line(series(target, "gas"), 0, 1, css("--gas"), 1.8);
+        line(series(target, "brake"), 0, 1, css("--brake"), 1.8);
+      }
     } else {
       const key = lane.keys[0];
       const a = series(target, key), b = ref ? series(ref, key) : [];
@@ -821,8 +830,8 @@ function drawTraces() {
       if (lane.symmetric) { const e = Math.max(Math.abs(lo), Math.abs(hi), 0.05); lo = -e; hi = e; }
       else { lo = Math.max(0, lo - 5); hi += 5; }
       if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
-      if (ref) line(b, lo, hi, css("--ref"), 1.5);
-      line(a, lo, hi, css("--you"), 1.8);
+      if (ref && showRef) line(b, lo, hi, css("--ref"), 1.5);
+      if (showYou) line(a, lo, hi, css("--you"), 1.8);
       ctx.fillStyle = css("--muted");
       ctx.fillText(Math.round(hi * (lane.symmetric ? 100 : 1)) + (lane.symmetric ? "%" : ""), right - 30, top);
     }
@@ -912,28 +921,45 @@ function draw() {
 // time lost to the comparison, zeroed at the strip's left edge, so a rise sits
 // directly under whatever input change caused it.
 const STRIP_M = 100;
+// Throttle and brake share a lane, as in MoTeC: they are rarely both on, and
+// one lane gives each trace twice the height. Steering is drawn on one fixed
+// scale for the whole stage, so a small correction looks small; rescaling it to
+// every 200 m window made any wiggle look like full lock.
 const INPUT_LANES = [
-  { label: "throttle", key: "gas", color: "--gas" },
-  { label: "brake", key: "brake", color: "--brake" },
-  { label: "steering", key: "steer", color: "--you", symmetric: true },
-  { label: "time lost", kind: "lost", color: "--lost" },
+  { label: "throttle\nbrake", kind: "pedals", h: 1.2 },
+  { label: "steering", kind: "steer", h: 1.2 },
+  { label: "time lost", kind: "lost", h: 1 },
 ];
+const LANE_PAD = 8;
 
 function stripRange() { return [hereM - STRIP_M, hereM + STRIP_M]; }
+
+// The steering scale: the 98th percentile of |steer| over both runs, so one
+// moment of full lock doesn't flatten every other corner. Worked out once per
+// comparison.
+let steerScale = null, steerScaleFor = null;
+function steerExtent() {
+  const key = (ref ? ref.id : "") + "|" + target.id;
+  if (steerScaleFor === key) return steerScale;
+  const vals = [target, ref].filter(Boolean).flatMap((r) => r.grid.steer).filter((v) => v != null).map(Math.abs);
+  vals.sort((a, b) => a - b);
+  steerScale = Math.max(0.05, vals.length ? vals[Math.floor(vals.length * 0.98)] : 0.05);
+  steerScaleFor = key;
+  return steerScale;
+}
 
 function drawInputs() {
   const canvas = $("inputs");
   if (!canvas || !target) return;
   const [ctx, W, H] = fit(canvas);
   const [m0, m1] = stripRange();
-  const left = 70, right = W - 8, axis = 16, gap = 6;
-  const lh = (H - axis - gap * INPUT_LANES.length) / INPUT_LANES.length;
+  const left = 78, right = W - 52, axis = 18, gap = 8;
+  const totalH = INPUT_LANES.reduce((a, l) => a + l.h, 0);
+  const usable = H - axis - gap * (INPUT_LANES.length - 1);
   const X = (m) => left + ((m - m0) / (m1 - m0)) * (right - left);
   const end = lastReached(target);
-  ctx.font = "11px system-ui, sans-serif";
-  ctx.textBaseline = "middle";
+  ctx.font = "12px system-ui, sans-serif";
 
-  // sample points: the exact edges, then every grid point between
   const ms = [];
   for (let m = Math.ceil(m0 / D.grid_m) * D.grid_m; m <= m1; m += D.grid_m) ms.push(m);
   const val = (run, key, m) => {
@@ -944,58 +970,73 @@ function drawInputs() {
     return b == null || key === "gear" ? a : a + (f - i) * (b - a);
   };
 
-  INPUT_LANES.forEach((lane, n) => {
-    const top = n * (lh + gap), bot = top + lh;
-    ctx.fillStyle = css("--muted");
-    ctx.fillText(lane.label, 4, top + lh / 2);
-    ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(left, bot); ctx.lineTo(right, bot); ctx.stroke();
+  let top = 0;
+  INPUT_LANES.forEach((lane) => {
+    const lh = (usable * lane.h) / totalH, bot = top + lh;
+    const y0 = top + LANE_PAD, y1 = bot - LANE_PAD;   // drawing area inside the lane
+    // lane ground, so each lane reads as its own band
+    ctx.fillStyle = css("--bg");
+    ctx.fillRect(left, top, right - left, lh);
+    ctx.fillStyle = css("--muted"); ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    const lines = lane.label.split("\n");
+    lines.forEach((t, k) => ctx.fillText(t, 4, top + lh / 2 + (k - (lines.length - 1) / 2) * 15));
 
-    const series = (run, f) => ms.map((m) => { const v = f(run, m); return v == null ? null : [m, v]; });
-    const line = (pts, lo, hi, color, width) => {
-      const Y = (v) => bot - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * lh;
-      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); let pen = false;
-      for (const p of pts) {
-        if (!p) { pen = false; continue; }
-        pen ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])); pen = true;
+    const Yof = (lo, hi) => (v) => y1 - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * (y1 - y0);
+    const guide = (y, text, dashed) => {
+      ctx.strokeStyle = css("--line-strong"); ctx.lineWidth = 1; ctx.setLineDash(dashed ? [3, 3] : []);
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke(); ctx.setLineDash([]);
+      if (text) { ctx.fillStyle = css("--muted"); ctx.textAlign = "left"; ctx.fillText(text, right + 6, y); }
+    };
+    const line = (run, key, Y, color, width, dash) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+      ctx.beginPath(); let pen = false;
+      for (const m of ms) {
+        const v = key(run, m);
+        if (v == null) { pen = false; continue; }
+        pen ? ctx.lineTo(X(m), Y(v)) : ctx.moveTo(X(m), Y(v)); pen = true;
       }
-      ctx.stroke();
-      return Y;
+      ctx.stroke(); ctx.setLineDash([]);
     };
 
-    if (lane.kind === "lost") {
-      if (!ref) { ctx.fillStyle = css("--faint"); ctx.fillText("no comparison run", left + 4, top + lh / 2); return; }
+    if (lane.kind === "pedals") {
+      const Y = Yof(0, 1);
+      guide(Y(1), "100%", true); guide(Y(0.5), "50%", true); guide(Y(0), "0", true);
+      const gas = (r, m) => val(r, "gas", m), brake = (r, m) => val(r, "brake", m);
+      if (ref && showRef) { line(ref, gas, Y, css("--ref"), 1.5, [5, 3]); line(ref, brake, Y, css("--ref"), 1.5, [1, 3]); }
+      if (showYou) { line(target, brake, Y, css("--brake"), 2.2); line(target, gas, Y, css("--gas"), 2.2); }
+    } else if (lane.kind === "steer") {
+      const e = steerExtent(), Y = Yof(-e, e);
+      guide(Y(0), "straight", false);
+      ctx.fillStyle = css("--muted");
+      ctx.fillText("right", right + 6, y0 + 4); ctx.fillText("left", right + 6, y1 - 4);
+      const st = (r, m) => val(r, "steer", m);
+      if (ref && showRef) line(ref, st, Y, css("--ref"), 1.5);
+      if (showYou) line(target, st, Y, css("--you"), 2.2);
+    } else if (lane.kind === "lost") {
+      if (!ref) { ctx.fillStyle = css("--faint"); ctx.fillText("no comparison run", left + 8, top + lh / 2); top = bot + gap; return; }
       const lostAt = (m) => { const a = val(target, "t", m), b = val(ref, "t", m); return a == null || b == null ? null : a - b; };
-      // zero at the left edge, or wherever both runs first have a time inside the strip
       let base = null;
       for (const m of [Math.max(0, m0), ...ms]) { base = lostAt(m); if (base != null) break; }
-      if (base == null) return;
-      const pts = ms.map((m) => { const v = lostAt(m); return v == null ? null : [m, v - base]; });
-      const vals = pts.filter(Boolean).map((p) => Math.abs(p[1]));
-      const ext = Math.max(0.1, ...vals);
-      ctx.strokeStyle = css("--line-strong"); ctx.setLineDash([3, 3]);
-      const Y0 = bot - lh / 2;
-      ctx.beginPath(); ctx.moveTo(left, Y0); ctx.lineTo(right, Y0); ctx.stroke(); ctx.setLineDash([]);
-      line(pts, -ext, ext, css(lane.color), 2);
-      const now = lostAt(hereM);
-      if (now != null) {
-        const d = now - base;
-        ctx.fillStyle = css(lane.color);
-        ctx.fillText(`${sign(d)} s since the left edge`, X(hereM) + 6, top + 7);
+      if (base != null) {
+        const vals = ms.map(lostAt).filter((v) => v != null).map((v) => Math.abs(v - base));
+        // a round scale that only steps up, so the lane doesn't breathe as you scrub
+        const ext = [0.2, 0.5, 1, 2, 5].find((x) => x >= Math.max(...vals, 0)) || 10;
+        const Y = Yof(-ext, ext);
+        guide(Y(0), "0", true);
+        ctx.fillStyle = css("--muted");
+        ctx.fillText(`+${ext} s`, right + 6, y0 + 4); ctx.fillText(`−${ext} s`, right + 6, y1 - 4);
+        line(target, (r, m) => { const v = lostAt(m); return v == null ? null : v - base; }, Y, css("--lost"), 2.2);
+        const now = lostAt(hereM);
+        if (now != null) {
+          const d = now - base;
+          ctx.fillStyle = css("--lost"); ctx.textAlign = "left";
+          ctx.fillText(`${sign(d)} s since the left edge`, X(hereM) + 6, y0 + 6);
+        }
       }
-      return;
     }
-
-    const f = (run, m) => val(run, lane.key, m);
-    let lo = 0, hi = 1;
-    if (lane.symmetric) {
-      const vals = [target, ref].filter(Boolean).flatMap((r) => ms.map((m) => f(r, m))).filter((v) => v != null);
-      const e = Math.max(0.05, ...vals.map(Math.abs));
-      lo = -e; hi = e;
-    }
-    if (ref) line(series(ref, f), lo, hi, css("--ref"), 1.5);
-    line(series(target, f), lo, hi, css(lane.color), 2);
+    top = bot + gap;
   });
+  ctx.textAlign = "left";
 
   // pace-note calls inside the strip
   for (const c of D.calls) {
@@ -1096,8 +1137,17 @@ function setupVideo() {
   $("calibrate").onclick = calibrate;
   $("markcall").onclick = markCall;
   $("pair").onclick = () => setPaired(!paired);
+  $("showyou").onclick = () => toggleLines("you");
+  $("showref").onclick = () => toggleLines("ref");
   if (!D.video.available) { $("calibrate").style.display = "none"; $("markcall").style.display = "none"; }
   renderSync();
+}
+
+function toggleLines(which) {
+  if (which === "you") showYou = !showYou; else showRef = !showRef;
+  $("showyou").classList.toggle("on", showYou);
+  $("showref").classList.toggle("on", showRef);
+  draw();
 }
 
 function setupInput() {
@@ -1109,7 +1159,7 @@ function setupInput() {
   $("inputs").addEventListener("click", (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const [m0, m1] = stripRange();
-    const f = (e.clientX - r.left - 70) / (r.width - 78);
+    const f = (e.clientX - r.left - 78) / (r.width - 78 - 52);
     if (f < 0) return;
     const m = m0 + f * (m1 - m0);
     seekToM(Math.max(0, Math.round(m / D.grid_m) * D.grid_m));
@@ -1121,6 +1171,8 @@ function setupInput() {
     else if (e.key === "," && v) { v.pause(); v.currentTime = Math.max(0, v.currentTime - FRAME_S); }
     else if (e.key === "." && v) { v.pause(); v.currentTime += FRAME_S; }
     else if (e.key === "n" || e.key === "N") markCall();
+    else if (e.key === "y" || e.key === "Y") toggleLines("you");
+    else if (e.key === "c" || e.key === "C") toggleLines("ref");
     else if ((e.key === "v" || e.key === "V") && refHasVideo()) setPaired(!paired);
     else if (e.key === "j" || e.key === "J") stepLoss(-1);
     else if (e.key === "k" || e.key === "K") stepLoss(1);
