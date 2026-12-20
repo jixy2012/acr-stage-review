@@ -21,11 +21,18 @@ Ctrl+C stops it. Nothing leaves your machine.
    5 s before the block, so you hear the pace note that set the corner up and
    see what you did with it. Watch it before reading the traces: your memory
    of the moment is most honest before the data has told you what to think.
-3. **Then read the traces.** They show the block with 200 m either side: time
+3. **Read the input strip under the video.** It shows 100 m either side of
+   the metre on screen, with that metre fixed in the middle, so the left half is
+   what led into this moment and the right half is what came of it. Lanes, top
+   to bottom: throttle, brake, steering (left down, right up), and time lost to
+   the comparison, zeroed at the strip's left edge. A rise in that last line
+   sits directly under the input change that caused it. The comparison run is
+   gray in every lane. Click the strip to jump the video there.
+4. **Then read the full traces** for the block with 200 m either side: time
    against the comparison run, speed, throttle and brake, and steering. Your
    run is in color and the comparison is gray. The cursor follows the video.
    Click the traces to jump the video to that spot.
-4. **Loop it** (`L`) and slow it down (0.5×, 0.25×, or `,` and `.` to step a
+5. **Loop it** (`L`) and slow it down (0.5×, 0.25×, or `,` and `.` to step a
    frame) until you can say what happened. Slow motion is silent, since the
    browser's stretched audio grates. The sound comes back at 1×.
 
@@ -33,6 +40,22 @@ The comparison defaults to your fastest other clean run, and the picker at the
 top switches it. When the run you're reviewing is your fastest, it's compared
 with your next best, so the "losses" are the places the slower run was
 quicker.
+
+## On the video
+
+Down the right edge of this run's video, read at the metre on screen:
+
+- **The gap**: how far behind (+, red) or ahead (−, green) of the comparison
+  run this run is at this metre, over the whole stage so far.
+- **Gear and speed**, on both videos. Gear is shown as the driver sees it,
+  with N for neutral. The game counts reverse as 0 and neutral as 1, so its
+  raw value is one higher.
+
+They sit between the game's split times (top right) and its gear dial
+(bottom right), so none of the game's HUD is covered. Checked on 20:59
+against 20:04 at 8.35 km: the page said 3rd gear on both runs, as both
+game dials did, and a gap of 0.84 s where the timers burned into the two
+frames differ by 0.86 s.
 
 ## The comparison video
 

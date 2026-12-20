@@ -60,7 +60,11 @@ _CHANNELS = {
     "steer": 3,
     "car_x": 1,
     "car_z": 1,
+    "gear": 0,
 }
+# Channels that step rather than glide. A grid point between two samples takes
+# the earlier sample's value: interpolating would invent gear 2.4 mid-shift.
+_HELD = {"gear"}
 
 # Statuses a run can be compared *against*. A reset or aborted run is a fine
 # thing to review, and a useless yardstick.
@@ -243,8 +247,12 @@ def on_grid(run: Run, zero: float, start_m: float, end_m: float) -> dict[str, li
                 out["t"][g] = round(ts - zero, 3)
                 for key, places in _CHANNELS.items():
                     a, b = run.samples[key][i - 1], run.samples[key][i]
-                    out[key][g] = round(a + f * (b - a), places)
+                    out[key][g] = round(a if key in _HELD else a + f * (b - a), places)
             g += 1
+    # The game counts reverse as 0 and neutral as 1, so 1st gear is 2. Checked
+    # on 22:49 Loutraki: raw 1 only at a standstill, raw 6 tops out at 154 km/h
+    # in the five-speed Fabia. The page shows what the driver sees: 0 is N.
+    out["gear"] = [None if v is None else int(v) - 1 for v in out["gear"]]
     return out
 
 

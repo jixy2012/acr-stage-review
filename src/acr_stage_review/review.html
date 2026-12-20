@@ -10,7 +10,7 @@
   --line: rgba(0,0,0,.10); --line-strong: rgba(0,0,0,.22);
   --you: #2f7fd6; --ref: #9b9a93; --gas: #4f9a2a; --brake: #d64545;
   --gain: #cfe9dc; --loss1: #f7dfb0; --loss2: #f1a77d; --loss3: #d9453f;
-  --accent: #2f7fd6; --warn-bg: #fbf0d9; --warn-ink: #7a4b07;
+  --accent: #2f7fd6; --warn-bg: #fbf0d9; --warn-ink: #7a4b07; --lost: #d97a1e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -18,7 +18,7 @@
     --line: rgba(255,255,255,.10); --line-strong: rgba(255,255,255,.24);
     --you: #6aa9ee; --ref: #8a8983; --gas: #7cc04f; --brake: #f06b6b;
     --gain: #24493a; --loss1: #5c4515; --loss2: #8a4a26; --loss3: #c8403b;
-    --accent: #6aa9ee; --warn-bg: #3d3115; --warn-ink: #f3cf86;
+    --accent: #6aa9ee; --warn-bg: #3d3115; --warn-ink: #f3cf86; --lost: #ffb347;
   }
 }
 * { box-sizing: border-box; }
@@ -46,21 +46,33 @@ button.on { background: var(--accent); border-color: var(--accent); color: #fff;
   margin-left: -3px; border-radius: 50%; background: var(--you); }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 10px; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
-.work { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-@media (max-width: 1000px) { .work { grid-template-columns: minmax(0, 1fr); } }
+.vframe { position: relative; }
+.hud { position: absolute; pointer-events: none; background: rgba(0,0,0,.62); color: #fff; border-radius: 5px;
+  font-variant-numeric: tabular-nums; display: none; }
+/* Down the right edge, between the game's split times (top right) and its
+   gear dial (bottom right), so nothing of the game's own HUD is covered. */
+.hud.gap { right: 8px; top: 24%; font: 600 22px/1 system-ui, sans-serif; padding: 5px 9px; }
+.hud.gap.bad { color: #ff7b93; } .hud.gap.good { color: #7fe0a6; }
+.hud.gg { right: 8px; top: calc(24% + 38px); padding: 4px 9px; text-align: right; font-weight: 600; }
+#hudref { top: 24%; }
+.hud.gg b { font-size: 24px; display: block; line-height: 1.05; }
+#inputs { height: 200px; margin-top: 8px; cursor: crosshair; }
+.ilegend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.ilegend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 5px;
+  vertical-align: middle; background: var(--c); }
+.deep { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 800px) { .deep { grid-template-columns: minmax(0, 1fr); } }
 video { width: 100%; border-radius: 6px; background: #000; display: block; aspect-ratio: 16 / 9; }
 .novideo { aspect-ratio: 16 / 9; border-radius: 6px; background: var(--bg); display: flex;
   align-items: center; justify-content: center; text-align: center; color: var(--muted); padding: 20px; }
 .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .controls .sp { flex: 1; }
 .readout { font-variant-numeric: tabular-nums; color: var(--muted); }
-.lower { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; margin-top: 10px; }
-@media (max-width: 600px) { .lower { grid-template-columns: minmax(0, 1fr); } }
 canvas { width: 100%; display: block; }
 #map { height: 200px; border: 1px solid var(--line); border-radius: 6px; }
 .keys { color: var(--muted); font-size: 12px; }
 .keys kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 4px; }
-#traces { height: 520px; cursor: crosshair; }
+#traces { height: 460px; cursor: crosshair; }
 .trace-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
 .losses { display: grid; gap: 6px; }
 .loss { display: grid; grid-template-columns: 36px 120px 80px minmax(0, 1fr); gap: 10px; align-items: baseline;
@@ -72,8 +84,7 @@ canvas { width: 100%; display: block; }
 .loss .f { color: var(--muted); }
 h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
 .videos { display: grid; gap: 8px; }
-.work.paired { grid-template-columns: minmax(0, 1fr); }
-.work.paired .videos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.work.paired .videos { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 @media (max-width: 1000px) { .work.paired .videos { grid-template-columns: minmax(0, 1fr); } }
 .vlabel { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 4px;
   font-variant-numeric: tabular-nums; }
@@ -100,29 +111,32 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
   <div id="offline" class="note" style="display:none">The review server has stopped, so the video and the buttons can't do anything. Run <code>uv run acr-stage-review review</code> again and reload this page.</div>
   <div id="notes"></div>
 
-  <section class="panel">
-    <div class="strip-head"><span>Time lost per <span id="seglen"></span> m against the comparison run. Click a block to go there.</span><span id="striprange"></span></div>
-    <div id="strip"></div>
-    <div class="legend">
-      <span><i style="background:var(--gain)"></i>faster</span>
-      <span><i style="background:var(--loss1)"></i>up to 0.2 s lost</span>
-      <span><i style="background:var(--loss2)"></i>0.2–0.5 s</span>
-      <span><i style="background:var(--loss3)"></i>over 0.5 s</span>
-      <span><i style="background:var(--you);border-radius:50%"></i>where the video is</span>
-    </div>
-  </section>
-
-  <section class="work">
-    <div class="panel">
+  <section class="work panel">
       <div class="videos">
         <div>
           <div class="vlabel"><b style="color:var(--you)">This run</b><span id="youlabel"></span></div>
-          <div id="videobox"></div>
+          <div class="vframe">
+            <div id="videobox"></div>
+            <div class="hud gap" id="hudgap" title="Time behind (+) or ahead (−) of the comparison run at this metre"></div>
+            <div class="hud gg" id="hudyou"></div>
+          </div>
         </div>
         <div id="refside">
           <div class="vlabel"><b>Comparison, at the same spot</b><span id="reflabel"></span></div>
-          <div id="refbox"></div>
+          <div class="vframe">
+            <div id="refbox"></div>
+            <div class="hud gg" id="hudref"></div>
+          </div>
         </div>
+      </div>
+      <canvas id="inputs"></canvas>
+      <div class="ilegend">
+        <span style="--c:var(--gas)">throttle</span>
+        <span style="--c:var(--brake)">brake</span>
+        <span style="--c:var(--you)">steering (left down, right up)</span>
+        <span style="--c:var(--lost)">time lost to the comparison since the left edge</span>
+        <span style="--c:var(--ref)">comparison run, same metre</span>
+        <span>100 m either side of the video. Click to jump there.</span>
       </div>
       <div class="controls">
         <button id="play">Play</button>
@@ -139,9 +153,24 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
         <span class="readout" id="syncinfo"></span>
         <button id="calibrate" title="Line the video up with the game's stage timer">Calibrate</button>
       </div>
-      <div class="lower">
+  </section>
+
+  <section class="panel">
+    <div class="strip-head"><span>Time lost per <span id="seglen"></span> m against the comparison run. Click a block to go there.</span><span id="striprange"></span></div>
+    <div id="strip"></div>
+    <div class="legend">
+      <span><i style="background:var(--gain)"></i>faster</span>
+      <span><i style="background:var(--loss1)"></i>up to 0.2 s lost</span>
+      <span><i style="background:var(--loss2)"></i>0.2–0.5 s</span>
+      <span><i style="background:var(--loss3)"></i>over 0.5 s</span>
+      <span><i style="background:var(--you);border-radius:50%"></i>where the video is</span>
+    </div>
+  </section>
+
+  <section class="panel deep">
+      <div>
         <canvas id="map"></canvas>
-        <div class="keys">
+        <div class="keys" style="margin-top:10px">
           <div><kbd>Space</kbd> play or pause</div>
           <div><kbd>,</kbd> <kbd>.</kbd> one frame back or forward</div>
           <div><kbd>N</kbd> mark a pace-note call here</div>
@@ -152,11 +181,10 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
           <p class="needs-ref">Picking a loss starts the video <span id="leadin"></span> s before it, so you hear the call that set the corner up. Click the traces to jump the video to that spot.</p>
         </div>
       </div>
-    </div>
-    <div class="panel">
-      <div class="trace-head"><span id="window"></span><span><span style="color:var(--you)">━ this run</span> &nbsp; <span style="color:var(--ref)">━ comparison</span></span></div>
-      <canvas id="traces"></canvas>
-    </div>
+      <div>
+        <div class="trace-head"><span id="window"></span><span><span style="color:var(--you)">━ this run</span> &nbsp; <span style="color:var(--ref)">━ comparison</span></span></div>
+        <canvas id="traces"></canvas>
+      </div>
   </section>
 
   <section class="panel">
@@ -176,6 +204,9 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
 const LEAD_IN_S = 5, LEAD_OUT_S = 1.5, CONTEXT_M = 200, TOP_N = 8, FRAME_S = 1 / 30;
 let D, target, ref = null, segs = [], ranked = [], selected = -1, loop = false;
 let cursorM = 0, windowM = [0, 1];
+// Where the video is, to the centimetre rather than the 2 m grid, so the input
+// strip under the videos slides smoothly instead of stepping.
+let hereM = 0, hereTs = null;
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -442,7 +473,7 @@ const video = () => document.querySelector("video");
 function seekToM(m, leadS = 0) {
   const ts = atM(target, "ts", m);
   const v = video();
-  cursorM = m;
+  cursorM = m; hereM = m; hereTs = ts;
   if (ts == null || !v) { draw(); return; }
   const vt = toVideo(ts - leadS);
   if (vt != null) v.currentTime = vt;
@@ -470,6 +501,8 @@ function tick() {
   if (v && !v.seeking) {
     const ts = fromVideo(v.currentTime);
     if (ts != null) {
+      const exact = distAtExact(target, ts);
+      if (exact !== hereM || ts !== hereTs) { hereM = exact; hereTs = ts; drawInputs(); updateHud(); }
       const m = distAt(ts);
       if (m !== cursorM) { cursorM = m; follow(); draw(); }
       if (loop && selected >= 0 && !v.paused) {
@@ -869,7 +902,146 @@ let pending = false;
 function draw() {
   if (pending) return;
   pending = true;
-  requestAnimationFrame(() => { pending = false; drawTraces(); drawMap(); markHere(); });
+  requestAnimationFrame(() => { pending = false; drawInputs(); updateHud(); drawTraces(); drawMap(); markHere(); });
+}
+
+// ---- the input strip under the videos ------------------------------------------
+// 100 m either side of the metre on screen, by distance, with that metre fixed
+// in the middle: what led into this moment on the left, what came of it on the
+// right. The comparison is drawn in grey at the same metres. The bottom lane is
+// time lost to the comparison, zeroed at the strip's left edge, so a rise sits
+// directly under whatever input change caused it.
+const STRIP_M = 100;
+const INPUT_LANES = [
+  { label: "throttle", key: "gas", color: "--gas" },
+  { label: "brake", key: "brake", color: "--brake" },
+  { label: "steering", key: "steer", color: "--you", symmetric: true },
+  { label: "time lost", kind: "lost", color: "--lost" },
+];
+
+function stripRange() { return [hereM - STRIP_M, hereM + STRIP_M]; }
+
+function drawInputs() {
+  const canvas = $("inputs");
+  if (!canvas || !target) return;
+  const [ctx, W, H] = fit(canvas);
+  const [m0, m1] = stripRange();
+  const left = 70, right = W - 8, axis = 16, gap = 6;
+  const lh = (H - axis - gap * INPUT_LANES.length) / INPUT_LANES.length;
+  const X = (m) => left + ((m - m0) / (m1 - m0)) * (right - left);
+  const end = lastReached(target);
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+
+  // sample points: the exact edges, then every grid point between
+  const ms = [];
+  for (let m = Math.ceil(m0 / D.grid_m) * D.grid_m; m <= m1; m += D.grid_m) ms.push(m);
+  const val = (run, key, m) => {
+    if (m < 0 || m > lastReached(run)) return null;
+    const f = m / D.grid_m, i = Math.floor(f), g = run.grid[key];
+    const a = g[i], b = g[i + 1];
+    if (a == null) return null;
+    return b == null || key === "gear" ? a : a + (f - i) * (b - a);
+  };
+
+  INPUT_LANES.forEach((lane, n) => {
+    const top = n * (lh + gap), bot = top + lh;
+    ctx.fillStyle = css("--muted");
+    ctx.fillText(lane.label, 4, top + lh / 2);
+    ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(left, bot); ctx.lineTo(right, bot); ctx.stroke();
+
+    const series = (run, f) => ms.map((m) => { const v = f(run, m); return v == null ? null : [m, v]; });
+    const line = (pts, lo, hi, color, width) => {
+      const Y = (v) => bot - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * lh;
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); let pen = false;
+      for (const p of pts) {
+        if (!p) { pen = false; continue; }
+        pen ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])); pen = true;
+      }
+      ctx.stroke();
+      return Y;
+    };
+
+    if (lane.kind === "lost") {
+      if (!ref) { ctx.fillStyle = css("--faint"); ctx.fillText("no comparison run", left + 4, top + lh / 2); return; }
+      const lostAt = (m) => { const a = val(target, "t", m), b = val(ref, "t", m); return a == null || b == null ? null : a - b; };
+      // zero at the left edge, or wherever both runs first have a time inside the strip
+      let base = null;
+      for (const m of [Math.max(0, m0), ...ms]) { base = lostAt(m); if (base != null) break; }
+      if (base == null) return;
+      const pts = ms.map((m) => { const v = lostAt(m); return v == null ? null : [m, v - base]; });
+      const vals = pts.filter(Boolean).map((p) => Math.abs(p[1]));
+      const ext = Math.max(0.1, ...vals);
+      ctx.strokeStyle = css("--line-strong"); ctx.setLineDash([3, 3]);
+      const Y0 = bot - lh / 2;
+      ctx.beginPath(); ctx.moveTo(left, Y0); ctx.lineTo(right, Y0); ctx.stroke(); ctx.setLineDash([]);
+      line(pts, -ext, ext, css(lane.color), 2);
+      const now = lostAt(hereM);
+      if (now != null) {
+        const d = now - base;
+        ctx.fillStyle = css(lane.color);
+        ctx.fillText(`${sign(d)} s since the left edge`, X(hereM) + 6, top + 7);
+      }
+      return;
+    }
+
+    const f = (run, m) => val(run, lane.key, m);
+    let lo = 0, hi = 1;
+    if (lane.symmetric) {
+      const vals = [target, ref].filter(Boolean).flatMap((r) => ms.map((m) => f(r, m))).filter((v) => v != null);
+      const e = Math.max(0.05, ...vals.map(Math.abs));
+      lo = -e; hi = e;
+    }
+    if (ref) line(series(ref, f), lo, hi, css("--ref"), 1.5);
+    line(series(target, f), lo, hi, css(lane.color), 2);
+  });
+
+  // pace-note calls inside the strip
+  for (const c of D.calls) {
+    const m = callM(c);
+    if (m < m0 || m > m1) continue;
+    ctx.strokeStyle = css("--accent"); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X(m), 0); ctx.lineTo(X(m), H - axis); ctx.stroke();
+  }
+  // greyed beyond the start line or the end of this run
+  ctx.fillStyle = css("--line");
+  if (m0 < 0) ctx.fillRect(left, 0, X(0) - left, H - axis);
+  if (m1 > end) ctx.fillRect(X(end), 0, right - X(end), H - axis);
+  // the metre on screen
+  ctx.strokeStyle = css("--ink"); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(X(hereM), 0); ctx.lineTo(X(hereM), H - axis); ctx.stroke();
+  ctx.fillStyle = css("--muted"); ctx.textBaseline = "bottom";
+  ctx.fillText(`−${STRIP_M} m`, left, H);
+  ctx.fillText(`+${STRIP_M} m`, right - 40, H);
+  ctx.fillStyle = css("--ink");
+  ctx.fillText(`${fmtKm(hereM)} km`, X(hereM) - 22, H);
+}
+
+// Gap, gear and speed drawn on the videos, read at the metre on screen.
+const gearText = (g) => (g == null ? "–" : g === 0 ? "N" : g < 0 ? "R" : String(g));
+function ggHtml(run, m) {
+  const g = atM(run, "gear", m), s = atM(run, "speed_kmh", m);
+  return `<b>${gearText(g)}</b>${s == null ? "–" : Math.round(s)} km/h`;
+}
+function updateHud() {
+  const show = (id, on) => ($(id).style.display = on ? "block" : "none");
+  if (!target || !D.video.available) { ["hudgap", "hudyou", "hudref"].forEach((id) => show(id, false)); return; }
+  $("hudyou").innerHTML = ggHtml(target, hereM);
+  show("hudyou", true);
+  const rts = ref ? tsAtExact(ref, hereM) : null;
+  const yts = hereTs ?? tsAtExact(target, hereM);
+  if (ref && rts != null && yts != null) {
+    const lost = (yts - zeroShift()) - (rts - zeroShiftOf(ref));
+    const el = $("hudgap");
+    el.textContent = Math.abs(lost) < 0.005 ? "0.00 s" : `${sign(lost)} s`;
+    el.classList.toggle("bad", lost >= 0.005);
+    el.classList.toggle("good", lost <= -0.005);
+    show("hudgap", true);
+  } else show("hudgap", false);
+  const refOn = paired && refHasVideo() && rts != null;
+  if (refOn) $("hudref").innerHTML = ggHtml(ref, hereM);
+  show("hudref", refOn);
 }
 
 // ---- setup -------------------------------------------------------------------------
@@ -932,6 +1104,14 @@ function setupInput() {
   $("traces").addEventListener("click", (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const m = windowM[0] + ((e.clientX - r.left - 8) / (r.width - 16)) * (windowM[1] - windowM[0]);
+    seekToM(Math.max(0, Math.round(m / D.grid_m) * D.grid_m));
+  });
+  $("inputs").addEventListener("click", (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const [m0, m1] = stripRange();
+    const f = (e.clientX - r.left - 70) / (r.width - 78);
+    if (f < 0) return;
+    const m = m0 + f * (m1 - m0);
     seekToM(Math.max(0, Math.round(m / D.grid_m) * D.grid_m));
   });
   document.addEventListener("keydown", (e) => {
