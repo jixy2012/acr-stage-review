@@ -10,7 +10,7 @@
   --line: rgba(0,0,0,.10); --line-strong: rgba(0,0,0,.22);
   --you: #2f7fd6; --ref: #9b9a93; --gas: #4f9a2a; --brake: #d64545;
   --gain: #cfe9dc; --loss1: #f7dfb0; --loss2: #f1a77d; --loss3: #d9453f;
-  --accent: #2f7fd6; --warn-bg: #fbf0d9; --warn-ink: #7a4b07;
+  --accent: #2f7fd6; --warn-bg: #fbf0d9; --warn-ink: #7a4b07; --lost: #d97a1e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -18,7 +18,7 @@
     --line: rgba(255,255,255,.10); --line-strong: rgba(255,255,255,.24);
     --you: #6aa9ee; --ref: #8a8983; --gas: #7cc04f; --brake: #f06b6b;
     --gain: #24493a; --loss1: #5c4515; --loss2: #8a4a26; --loss3: #c8403b;
-    --accent: #6aa9ee; --warn-bg: #3d3115; --warn-ink: #f3cf86;
+    --accent: #6aa9ee; --warn-bg: #3d3115; --warn-ink: #f3cf86; --lost: #ffb347;
   }
 }
 * { box-sizing: border-box; }
@@ -46,21 +46,33 @@ button.on { background: var(--accent); border-color: var(--accent); color: #fff;
   margin-left: -3px; border-radius: 50%; background: var(--you); }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 10px; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
-.work { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-@media (max-width: 1000px) { .work { grid-template-columns: minmax(0, 1fr); } }
+.vframe { position: relative; }
+.hud { position: absolute; pointer-events: none; background: rgba(0,0,0,.62); color: #fff; border-radius: 5px;
+  font-variant-numeric: tabular-nums; display: none; }
+/* Down the right edge, between the game's split times (top right) and its
+   gear dial (bottom right), so nothing of the game's own HUD is covered. */
+.hud.gap { right: 8px; top: 24%; font: 600 22px/1 system-ui, sans-serif; padding: 5px 9px; }
+.hud.gap.bad { color: #ff7b93; } .hud.gap.good { color: #7fe0a6; }
+.hud.gg { right: 8px; top: calc(24% + 38px); padding: 4px 9px; text-align: right; font-weight: 600; }
+#hudref { top: 24%; }
+.hud.gg b { font-size: 24px; display: block; line-height: 1.05; }
+#inputs { height: 300px; margin-top: 8px; cursor: crosshair; }
+.ilegend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.ilegend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 5px;
+  vertical-align: middle; background: var(--c); }
+.deep { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 800px) { .deep { grid-template-columns: minmax(0, 1fr); } }
 video { width: 100%; border-radius: 6px; background: #000; display: block; aspect-ratio: 16 / 9; }
 .novideo { aspect-ratio: 16 / 9; border-radius: 6px; background: var(--bg); display: flex;
   align-items: center; justify-content: center; text-align: center; color: var(--muted); padding: 20px; }
 .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .controls .sp { flex: 1; }
 .readout { font-variant-numeric: tabular-nums; color: var(--muted); }
-.lower { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; margin-top: 10px; }
-@media (max-width: 600px) { .lower { grid-template-columns: minmax(0, 1fr); } }
 canvas { width: 100%; display: block; }
 #map { height: 200px; border: 1px solid var(--line); border-radius: 6px; }
 .keys { color: var(--muted); font-size: 12px; }
 .keys kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 4px; }
-#traces { height: 520px; cursor: crosshair; }
+#traces { height: 460px; cursor: crosshair; }
 .trace-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
 .losses { display: grid; gap: 6px; }
 .loss { display: grid; grid-template-columns: 36px 120px 80px minmax(0, 1fr); gap: 10px; align-items: baseline;
@@ -72,8 +84,7 @@ canvas { width: 100%; display: block; }
 .loss .f { color: var(--muted); }
 h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
 .videos { display: grid; gap: 8px; }
-.work.paired { grid-template-columns: minmax(0, 1fr); }
-.work.paired .videos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.work.paired .videos { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 @media (max-width: 1000px) { .work.paired .videos { grid-template-columns: minmax(0, 1fr); } }
 .vlabel { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 4px;
   font-variant-numeric: tabular-nums; }
@@ -100,29 +111,34 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
   <div id="offline" class="note" style="display:none">The review server has stopped, so the video and the buttons can't do anything. Run <code>uv run acr-stage-review review</code> again and reload this page.</div>
   <div id="notes"></div>
 
-  <section class="panel">
-    <div class="strip-head"><span>Time lost per <span id="seglen"></span> m against the comparison run. Click a block to go there.</span><span id="striprange"></span></div>
-    <div id="strip"></div>
-    <div class="legend">
-      <span><i style="background:var(--gain)"></i>faster</span>
-      <span><i style="background:var(--loss1)"></i>up to 0.2 s lost</span>
-      <span><i style="background:var(--loss2)"></i>0.2–0.5 s</span>
-      <span><i style="background:var(--loss3)"></i>over 0.5 s</span>
-      <span><i style="background:var(--you);border-radius:50%"></i>where the video is</span>
-    </div>
-  </section>
-
-  <section class="work">
-    <div class="panel">
+  <section class="work panel">
       <div class="videos">
         <div>
           <div class="vlabel"><b style="color:var(--you)">This run</b><span id="youlabel"></span></div>
-          <div id="videobox"></div>
+          <div class="vframe">
+            <div id="videobox"></div>
+            <div class="hud gap" id="hudgap" title="Time behind (+) or ahead (−) of the comparison run at this metre"></div>
+            <div class="hud gg" id="hudyou"></div>
+          </div>
         </div>
         <div id="refside">
           <div class="vlabel"><b>Comparison, at the same spot</b><span id="reflabel"></span></div>
-          <div id="refbox"></div>
+          <div class="vframe">
+            <div id="refbox"></div>
+            <div class="hud gg" id="hudref"></div>
+          </div>
         </div>
+      </div>
+      <canvas id="inputs"></canvas>
+      <div class="ilegend">
+        <button id="showyou" class="on" title="Show or hide this run's lines (Y)">This run</button>
+        <button id="showref" class="on" title="Show or hide the comparison run's grey lines (C)">Comparison</button>
+        <span style="--c:var(--gas)">throttle</span>
+        <span style="--c:var(--brake)">brake</span>
+        <span style="--c:var(--you)">steering, one scale for the whole stage</span>
+        <span style="--c:var(--lost)">time lost to the comparison since the left edge</span>
+        <span style="--c:var(--ref)">comparison run, same metre</span>
+        <span>100 m either side of the video. Click to jump there.</span>
       </div>
       <div class="controls">
         <button id="play">Play</button>
@@ -139,12 +155,28 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
         <span class="readout" id="syncinfo"></span>
         <button id="calibrate" title="Line the video up with the game's stage timer">Calibrate</button>
       </div>
-      <div class="lower">
+  </section>
+
+  <section class="panel">
+    <div class="strip-head"><span>Time lost per <span id="seglen"></span> m against the comparison run. Click a block to go there.</span><span id="striprange"></span></div>
+    <div id="strip"></div>
+    <div class="legend">
+      <span><i style="background:var(--gain)"></i>faster</span>
+      <span><i style="background:var(--loss1)"></i>up to 0.2 s lost</span>
+      <span><i style="background:var(--loss2)"></i>0.2–0.5 s</span>
+      <span><i style="background:var(--loss3)"></i>over 0.5 s</span>
+      <span><i style="background:var(--you);border-radius:50%"></i>where the video is</span>
+    </div>
+  </section>
+
+  <section class="panel deep">
+      <div>
         <canvas id="map"></canvas>
-        <div class="keys">
+        <div class="keys" style="margin-top:10px">
           <div><kbd>Space</kbd> play or pause</div>
           <div><kbd>,</kbd> <kbd>.</kbd> one frame back or forward</div>
           <div><kbd>N</kbd> mark a pace-note call here</div>
+          <div><kbd>Y</kbd> <kbd>C</kbd> show or hide this run's or the comparison's lines</div>
           <div class="needs-refvideo"><kbd>V</kbd> show or hide the comparison video</div>
           <div class="needs-ref"><kbd>J</kbd> <kbd>K</kbd> previous or next loss</div>
           <div class="needs-ref"><kbd>L</kbd> loop the selected loss</div>
@@ -152,11 +184,10 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
           <p class="needs-ref">Picking a loss starts the video <span id="leadin"></span> s before it, so you hear the call that set the corner up. Click the traces to jump the video to that spot.</p>
         </div>
       </div>
-    </div>
-    <div class="panel">
-      <div class="trace-head"><span id="window"></span><span><span style="color:var(--you)">━ this run</span> &nbsp; <span style="color:var(--ref)">━ comparison</span></span></div>
-      <canvas id="traces"></canvas>
-    </div>
+      <div>
+        <div class="trace-head"><span id="window"></span><span><span style="color:var(--you)">━ this run</span> &nbsp; <span style="color:var(--ref)">━ comparison</span></span></div>
+        <canvas id="traces"></canvas>
+      </div>
   </section>
 
   <section class="panel">
@@ -176,6 +207,11 @@ h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
 const LEAD_IN_S = 5, LEAD_OUT_S = 1.5, CONTEXT_M = 200, TOP_N = 8, FRAME_S = 1 / 30;
 let D, target, ref = null, segs = [], ranked = [], selected = -1, loop = false;
 let cursorM = 0, windowM = [0, 1];
+// Where the video is, to the centimetre rather than the 2 m grid, so the input
+// strip under the videos slides smoothly instead of stepping.
+let hereM = 0, hereTs = null;
+// Which runs' lines are drawn, in the strip and the full traces.
+let showYou = true, showRef = true;
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -442,7 +478,7 @@ const video = () => document.querySelector("video");
 function seekToM(m, leadS = 0) {
   const ts = atM(target, "ts", m);
   const v = video();
-  cursorM = m;
+  cursorM = m; hereM = m; hereTs = ts;
   if (ts == null || !v) { draw(); return; }
   const vt = toVideo(ts - leadS);
   if (vt != null) v.currentTime = vt;
@@ -470,6 +506,8 @@ function tick() {
   if (v && !v.seeking) {
     const ts = fromVideo(v.currentTime);
     if (ts != null) {
+      const exact = distAtExact(target, ts);
+      if (exact !== hereM || ts !== hereTs) { hereM = exact; hereTs = ts; drawInputs(); updateHud(); }
       const m = distAt(ts);
       if (m !== cursorM) { cursorM = m; follow(); draw(); }
       if (loop && selected >= 0 && !v.paused) {
@@ -712,7 +750,9 @@ function drawTraces() {
   $("window").textContent = `${fmtKm(m0)}–${fmtKm(m1)} km`;
   const left = 8, right = W - 8, gap = 18;
   const total = LANES.reduce((a, l) => a + l.h, 0);
-  const usable = H - gap * LANES.length - 14;
+  // every lane has a 14 px label row above it, and the distance ticks take the
+  // bottom 14 px: leave room for all of it, or the last lane runs off the canvas
+  const usable = H - 14 - LANES.length * 14 - (LANES.length - 1) * gap;
   const X = (m) => left + ((m - m0) / (m1 - m0)) * (right - left);
   ctx.font = "11px system-ui, sans-serif";
   ctx.textBaseline = "top";
@@ -742,7 +782,7 @@ function drawTraces() {
       return pts;
     };
     const line = (pts, lo, hi, color, width, dash) => {
-      const Y = (v) => bot - ((v - lo) / (hi - lo || 1)) * lh;
+      const Y = (v) => bot - 4 - ((v - lo) / (hi - lo || 1)) * (lh - 8);
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
       ctx.beginPath(); let pen = false;
       for (const p of pts) {
@@ -774,12 +814,14 @@ function drawTraces() {
         ctx.fillStyle = css("--faint"); ctx.fillText("no comparison run", left, top + lh / 2 - 6);
       }
     } else if (lane.kind === "pedals") {
-      if (ref) {
+      if (ref && showRef) {
         line(series(ref, "gas"), 0, 1, css("--ref"), 1, [4, 3]);
         line(series(ref, "brake"), 0, 1, css("--ref"), 1, [1, 2]);
       }
-      line(series(target, "gas"), 0, 1, css("--gas"), 1.8);
-      line(series(target, "brake"), 0, 1, css("--brake"), 1.8);
+      if (showYou) {
+        line(series(target, "gas"), 0, 1, css("--gas"), 1.8);
+        line(series(target, "brake"), 0, 1, css("--brake"), 1.8);
+      }
     } else {
       const key = lane.keys[0];
       const a = series(target, key), b = ref ? series(ref, key) : [];
@@ -788,8 +830,8 @@ function drawTraces() {
       if (lane.symmetric) { const e = Math.max(Math.abs(lo), Math.abs(hi), 0.05); lo = -e; hi = e; }
       else { lo = Math.max(0, lo - 5); hi += 5; }
       if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
-      if (ref) line(b, lo, hi, css("--ref"), 1.5);
-      line(a, lo, hi, css("--you"), 1.8);
+      if (ref && showRef) line(b, lo, hi, css("--ref"), 1.5);
+      if (showYou) line(a, lo, hi, css("--you"), 1.8);
       ctx.fillStyle = css("--muted");
       ctx.fillText(Math.round(hi * (lane.symmetric ? 100 : 1)) + (lane.symmetric ? "%" : ""), right - 30, top);
     }
@@ -869,7 +911,178 @@ let pending = false;
 function draw() {
   if (pending) return;
   pending = true;
-  requestAnimationFrame(() => { pending = false; drawTraces(); drawMap(); markHere(); });
+  requestAnimationFrame(() => { pending = false; drawInputs(); updateHud(); drawTraces(); drawMap(); markHere(); });
+}
+
+// ---- the input strip under the videos ------------------------------------------
+// 100 m either side of the metre on screen, by distance, with that metre fixed
+// in the middle: what led into this moment on the left, what came of it on the
+// right. The comparison is drawn in grey at the same metres. The bottom lane is
+// time lost to the comparison, zeroed at the strip's left edge, so a rise sits
+// directly under whatever input change caused it.
+const STRIP_M = 100;
+// Throttle and brake share a lane, as in MoTeC: they are rarely both on, and
+// one lane gives each trace twice the height. Steering is drawn on one fixed
+// scale for the whole stage, so a small correction looks small; rescaling it to
+// every 200 m window made any wiggle look like full lock.
+const INPUT_LANES = [
+  { label: "throttle\nbrake", kind: "pedals", h: 1.2 },
+  { label: "steering", kind: "steer", h: 1.2 },
+  { label: "time lost", kind: "lost", h: 1 },
+];
+const LANE_PAD = 8;
+
+function stripRange() { return [hereM - STRIP_M, hereM + STRIP_M]; }
+
+// The steering scale: the 98th percentile of |steer| over both runs, so one
+// moment of full lock doesn't flatten every other corner. Worked out once per
+// comparison.
+let steerScale = null, steerScaleFor = null;
+function steerExtent() {
+  const key = (ref ? ref.id : "") + "|" + target.id;
+  if (steerScaleFor === key) return steerScale;
+  const vals = [target, ref].filter(Boolean).flatMap((r) => r.grid.steer).filter((v) => v != null).map(Math.abs);
+  vals.sort((a, b) => a - b);
+  steerScale = Math.max(0.05, vals.length ? vals[Math.floor(vals.length * 0.98)] : 0.05);
+  steerScaleFor = key;
+  return steerScale;
+}
+
+function drawInputs() {
+  const canvas = $("inputs");
+  if (!canvas || !target) return;
+  const [ctx, W, H] = fit(canvas);
+  const [m0, m1] = stripRange();
+  const left = 78, right = W - 52, axis = 18, gap = 8;
+  const totalH = INPUT_LANES.reduce((a, l) => a + l.h, 0);
+  const usable = H - axis - gap * (INPUT_LANES.length - 1);
+  const X = (m) => left + ((m - m0) / (m1 - m0)) * (right - left);
+  const end = lastReached(target);
+  ctx.font = "12px system-ui, sans-serif";
+
+  const ms = [];
+  for (let m = Math.ceil(m0 / D.grid_m) * D.grid_m; m <= m1; m += D.grid_m) ms.push(m);
+  const val = (run, key, m) => {
+    if (m < 0 || m > lastReached(run)) return null;
+    const f = m / D.grid_m, i = Math.floor(f), g = run.grid[key];
+    const a = g[i], b = g[i + 1];
+    if (a == null) return null;
+    return b == null || key === "gear" ? a : a + (f - i) * (b - a);
+  };
+
+  let top = 0;
+  INPUT_LANES.forEach((lane) => {
+    const lh = (usable * lane.h) / totalH, bot = top + lh;
+    const y0 = top + LANE_PAD, y1 = bot - LANE_PAD;   // drawing area inside the lane
+    // lane ground, so each lane reads as its own band
+    ctx.fillStyle = css("--bg");
+    ctx.fillRect(left, top, right - left, lh);
+    ctx.fillStyle = css("--muted"); ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    const lines = lane.label.split("\n");
+    lines.forEach((t, k) => ctx.fillText(t, 4, top + lh / 2 + (k - (lines.length - 1) / 2) * 15));
+
+    const Yof = (lo, hi) => (v) => y1 - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * (y1 - y0);
+    const guide = (y, text, dashed) => {
+      ctx.strokeStyle = css("--line-strong"); ctx.lineWidth = 1; ctx.setLineDash(dashed ? [3, 3] : []);
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke(); ctx.setLineDash([]);
+      if (text) { ctx.fillStyle = css("--muted"); ctx.textAlign = "left"; ctx.fillText(text, right + 6, y); }
+    };
+    const line = (run, key, Y, color, width, dash) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+      ctx.beginPath(); let pen = false;
+      for (const m of ms) {
+        const v = key(run, m);
+        if (v == null) { pen = false; continue; }
+        pen ? ctx.lineTo(X(m), Y(v)) : ctx.moveTo(X(m), Y(v)); pen = true;
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+
+    if (lane.kind === "pedals") {
+      const Y = Yof(0, 1);
+      guide(Y(1), "100%", true); guide(Y(0.5), "50%", true); guide(Y(0), "0", true);
+      const gas = (r, m) => val(r, "gas", m), brake = (r, m) => val(r, "brake", m);
+      if (ref && showRef) { line(ref, gas, Y, css("--ref"), 1.5, [5, 3]); line(ref, brake, Y, css("--ref"), 1.5, [1, 3]); }
+      if (showYou) { line(target, brake, Y, css("--brake"), 2.2); line(target, gas, Y, css("--gas"), 2.2); }
+    } else if (lane.kind === "steer") {
+      const e = steerExtent(), Y = Yof(-e, e);
+      guide(Y(0), "straight", false);
+      ctx.fillStyle = css("--muted");
+      ctx.fillText("right", right + 6, y0 + 4); ctx.fillText("left", right + 6, y1 - 4);
+      const st = (r, m) => val(r, "steer", m);
+      if (ref && showRef) line(ref, st, Y, css("--ref"), 1.5);
+      if (showYou) line(target, st, Y, css("--you"), 2.2);
+    } else if (lane.kind === "lost") {
+      if (!ref) { ctx.fillStyle = css("--faint"); ctx.fillText("no comparison run", left + 8, top + lh / 2); top = bot + gap; return; }
+      const lostAt = (m) => { const a = val(target, "t", m), b = val(ref, "t", m); return a == null || b == null ? null : a - b; };
+      let base = null;
+      for (const m of [Math.max(0, m0), ...ms]) { base = lostAt(m); if (base != null) break; }
+      if (base != null) {
+        const vals = ms.map(lostAt).filter((v) => v != null).map((v) => Math.abs(v - base));
+        // a round scale that only steps up, so the lane doesn't breathe as you scrub
+        const ext = [0.2, 0.5, 1, 2, 5].find((x) => x >= Math.max(...vals, 0)) || 10;
+        const Y = Yof(-ext, ext);
+        guide(Y(0), "0", true);
+        ctx.fillStyle = css("--muted");
+        ctx.fillText(`+${ext} s`, right + 6, y0 + 4); ctx.fillText(`−${ext} s`, right + 6, y1 - 4);
+        line(target, (r, m) => { const v = lostAt(m); return v == null ? null : v - base; }, Y, css("--lost"), 2.2);
+        const now = lostAt(hereM);
+        if (now != null) {
+          const d = now - base;
+          ctx.fillStyle = css("--lost"); ctx.textAlign = "left";
+          ctx.fillText(`${sign(d)} s since the left edge`, X(hereM) + 6, y0 + 6);
+        }
+      }
+    }
+    top = bot + gap;
+  });
+  ctx.textAlign = "left";
+
+  // pace-note calls inside the strip
+  for (const c of D.calls) {
+    const m = callM(c);
+    if (m < m0 || m > m1) continue;
+    ctx.strokeStyle = css("--accent"); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X(m), 0); ctx.lineTo(X(m), H - axis); ctx.stroke();
+  }
+  // greyed beyond the start line or the end of this run
+  ctx.fillStyle = css("--line");
+  if (m0 < 0) ctx.fillRect(left, 0, X(0) - left, H - axis);
+  if (m1 > end) ctx.fillRect(X(end), 0, right - X(end), H - axis);
+  // the metre on screen
+  ctx.strokeStyle = css("--ink"); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(X(hereM), 0); ctx.lineTo(X(hereM), H - axis); ctx.stroke();
+  ctx.fillStyle = css("--muted"); ctx.textBaseline = "bottom";
+  ctx.fillText(`−${STRIP_M} m`, left, H);
+  ctx.fillText(`+${STRIP_M} m`, right - 40, H);
+  ctx.fillStyle = css("--ink");
+  ctx.fillText(`${fmtKm(hereM)} km`, X(hereM) - 22, H);
+}
+
+// Gap, gear and speed drawn on the videos, read at the metre on screen.
+const gearText = (g) => (g == null ? "–" : g === 0 ? "N" : g < 0 ? "R" : String(g));
+function ggHtml(run, m) {
+  const g = atM(run, "gear", m), s = atM(run, "speed_kmh", m);
+  return `<b>${gearText(g)}</b>${s == null ? "–" : Math.round(s)} km/h`;
+}
+function updateHud() {
+  const show = (id, on) => ($(id).style.display = on ? "block" : "none");
+  if (!target || !D.video.available) { ["hudgap", "hudyou", "hudref"].forEach((id) => show(id, false)); return; }
+  $("hudyou").innerHTML = ggHtml(target, hereM);
+  show("hudyou", true);
+  const rts = ref ? tsAtExact(ref, hereM) : null;
+  const yts = hereTs ?? tsAtExact(target, hereM);
+  if (ref && rts != null && yts != null) {
+    const lost = (yts - zeroShift()) - (rts - zeroShiftOf(ref));
+    const el = $("hudgap");
+    el.textContent = Math.abs(lost) < 0.005 ? "0.00 s" : `${sign(lost)} s`;
+    el.classList.toggle("bad", lost >= 0.005);
+    el.classList.toggle("good", lost <= -0.005);
+    show("hudgap", true);
+  } else show("hudgap", false);
+  const refOn = paired && refHasVideo() && rts != null;
+  if (refOn) $("hudref").innerHTML = ggHtml(ref, hereM);
+  show("hudref", refOn);
 }
 
 // ---- setup -------------------------------------------------------------------------
@@ -924,14 +1137,31 @@ function setupVideo() {
   $("calibrate").onclick = calibrate;
   $("markcall").onclick = markCall;
   $("pair").onclick = () => setPaired(!paired);
+  $("showyou").onclick = () => toggleLines("you");
+  $("showref").onclick = () => toggleLines("ref");
   if (!D.video.available) { $("calibrate").style.display = "none"; $("markcall").style.display = "none"; }
   renderSync();
+}
+
+function toggleLines(which) {
+  if (which === "you") showYou = !showYou; else showRef = !showRef;
+  $("showyou").classList.toggle("on", showYou);
+  $("showref").classList.toggle("on", showRef);
+  draw();
 }
 
 function setupInput() {
   $("traces").addEventListener("click", (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const m = windowM[0] + ((e.clientX - r.left - 8) / (r.width - 16)) * (windowM[1] - windowM[0]);
+    seekToM(Math.max(0, Math.round(m / D.grid_m) * D.grid_m));
+  });
+  $("inputs").addEventListener("click", (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const [m0, m1] = stripRange();
+    const f = (e.clientX - r.left - 78) / (r.width - 78 - 52);
+    if (f < 0) return;
+    const m = m0 + f * (m1 - m0);
     seekToM(Math.max(0, Math.round(m / D.grid_m) * D.grid_m));
   });
   document.addEventListener("keydown", (e) => {
@@ -941,6 +1171,8 @@ function setupInput() {
     else if (e.key === "," && v) { v.pause(); v.currentTime = Math.max(0, v.currentTime - FRAME_S); }
     else if (e.key === "." && v) { v.pause(); v.currentTime += FRAME_S; }
     else if (e.key === "n" || e.key === "N") markCall();
+    else if (e.key === "y" || e.key === "Y") toggleLines("you");
+    else if (e.key === "c" || e.key === "C") toggleLines("ref");
     else if ((e.key === "v" || e.key === "V") && refHasVideo()) setPaired(!paired);
     else if (e.key === "j" || e.key === "J") stepLoss(-1);
     else if (e.key === "k" || e.key === "K") stepLoss(1);
